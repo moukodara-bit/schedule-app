@@ -1,0 +1,520 @@
+<!doctype html>
+<html lang="ko"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>거래처 일정</title>
+<meta name="theme-color" content="#0b6b68">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="거래처 일정">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<style>img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style>
+</head><body>
+<style>
+/* 레이아웃: 위에 고정되는 날짜 막대, 아래로 08~20시 눈금 줄. 눈금 줄을 누르면 그 시간으로 입력창이 열린다. */
+:root {
+  --bg: #f1f4f3;
+  --surface: #ffffff;
+  --ink: #17211f;
+  --muted: #5b6a67;
+  --line: #d8dfdd;
+  --accent: #0b6b68;
+  --accent-ink: #ffffff;
+  --warn: #9a5a00;
+  --warn-bg: #fcefd3;
+  --done: #3f7a50;
+  --danger: #b3261e;
+  --font: "Noto Sans KR", system-ui, -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #111816; --surface: #1a2421; --ink: #e5eeeb; --muted: #94a6a1; --line: #2b3935;
+    --accent: #4fc1bb; --accent-ink: #06201f; --warn: #f0b050; --warn-bg: #3a2c10; --done: #7fc08f; --danger: #ff8a80;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #111816; --surface: #1a2421; --ink: #e5eeeb; --muted: #94a6a1; --line: #2b3935;
+  --accent: #4fc1bb; --accent-ink: #06201f; --warn: #f0b050; --warn-bg: #3a2c10; --done: #7fc08f; --danger: #ff8a80;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body {
+  background: var(--bg); color: var(--ink); font-family: var(--font); font-size: 15px; line-height: 1.5;
+  padding-block: 0 96px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  font-variant-numeric: tabular-nums;
+}
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 10; background: var(--bg); }
+button, input, select, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; }
+.wrap { max-width: 640px; margin: 0 auto; }
+
+.bar { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5; background: var(--bg); padding: 12px 0 10px; border-bottom: 1px solid var(--line); }
+.bar-row { display: flex; align-items: center; gap: 8px; }
+.nav-btn { width: 40px; height: 40px; border: 1px solid var(--line); background: var(--surface); border-radius: 8px; font-size: 18px; line-height: 1; }
+.title { flex: 1; min-width: 0; text-align: center; }
+.title b { display: block; font-size: 19px; font-weight: 700; }
+.title span { display: block; font-size: 12px; color: var(--muted); }
+.today-btn { height: 40px; padding: 0 12px; border: 1px solid var(--line); background: var(--surface); border-radius: 8px; font-size: 13px; font-weight: 500; }
+.tools { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; align-items: center; }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: var(--surface); }
+.seg button { border: 0; background: transparent; padding: 7px 16px; font-size: 14px; }
+.seg button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); font-weight: 700; }
+.chk { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); padding: 6px 4px; }
+.chk input { width: 18px; height: 18px; accent-color: var(--accent); }
+.search { flex: 1 1 100%; position: relative; }
+.search input { width: 100%; height: 40px; padding: 0 38px 0 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); }
+.search button { position: absolute; right: 2px; top: 2px; width: 36px; height: 36px; border: 0; background: transparent; color: var(--muted); font-size: 16px; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.summary { display: flex; gap: 12px; padding: 12px 0 4px; font-size: 13px; color: var(--muted); }
+.summary b { color: var(--ink); font-weight: 700; }
+
+.hour { display: grid; grid-template-columns: 3.4rem minmax(0, 1fr); gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.hour-label { font-size: 13px; color: var(--muted); padding-top: 2px; font-weight: 500; }
+.hour-body { min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+.hour.out .hour-label { color: var(--warn); }
+.hour.now { border-left: 3px solid var(--accent); padding-left: 8px; }
+.hour.now .hour-label { color: var(--accent); font-weight: 700; }
+.slot { width: 100%; min-height: 34px; border: 1px dashed var(--line); border-radius: 8px; background: transparent; color: var(--muted); font-size: 13px; text-align: left; padding: 6px 10px; }
+.slot:hover { border-color: var(--accent); color: var(--accent); }
+
+.card { display: block; width: 100%; text-align: left; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; min-width: 0; }
+.card:hover { border-color: var(--accent); }
+.c-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 12px; color: var(--muted); }
+.badge { font-size: 11px; font-weight: 700; padding: 1px 8px; border-radius: 99px; background: var(--warn-bg); color: var(--warn); white-space: nowrap; }
+.badge.done { background: transparent; color: var(--done); border: 1px solid var(--done); }
+.c-main { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: baseline; margin-top: 2px; }
+.c-main strong { font-size: 16px; font-weight: 700; overflow-wrap: anywhere; }
+.c-main .sym { font-size: 14px; color: var(--accent); font-weight: 500; overflow-wrap: anywhere; }
+.c-sub { margin-top: 2px; font-size: 13px; color: var(--muted); overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.card.is-done { opacity: .7; }
+
+.day-head { display: flex; align-items: center; justify-content: space-between; padding: 14px 0 6px; border-bottom: 1px solid var(--line); }
+.day-head b { font-size: 15px; font-weight: 700; }
+.day-head b.is-today { color: var(--accent); }
+.day-head span { font-size: 12px; color: var(--muted); margin-left: 8px; font-weight: 400; }
+.add-mini { border: 1px solid var(--line); background: var(--surface); border-radius: 8px; padding: 4px 12px; font-size: 13px; }
+.day-list { display: flex; flex-direction: column; gap: 8px; padding: 10px 0; }
+.none { font-size: 13px; color: var(--muted); padding: 2px 0 4px; }
+.t-chip { font-size: 12px; color: var(--muted); margin-bottom: 2px; }
+
+.empty { margin: 24px 0 8px; padding: 18px; border: 1px dashed var(--line); border-radius: 10px; color: var(--muted); font-size: 14px; }
+.empty b { color: var(--ink); display: block; margin-bottom: 4px; }
+
+.foot { margin-top: 28px; padding-top: 16px; border-top: 1px solid var(--line); display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.foot button { height: 40px; padding: 0 14px; border: 1px solid var(--line); background: var(--surface); border-radius: 8px; font-size: 14px; }
+.foot .note { flex: 1 1 100%; font-size: 12px; color: var(--muted); }
+
+.fab { position: fixed; right: calc(16px + env(safe-area-inset-right, 0px)); bottom: calc(16px + env(safe-area-inset-bottom, 0px)); height: 52px; padding: 0 20px; border: 0; border-radius: 26px; background: var(--accent); color: var(--accent-ink); font-weight: 700; font-size: 16px; box-shadow: 0 4px 14px rgba(0,0,0,.25); z-index: 6; }
+
+.overlay { position: fixed; inset: 0; z-index: 20; background: rgba(0,0,0,.45); display: flex; align-items: flex-end; justify-content: center; }
+.sheet { width: 100%; max-width: 560px; max-height: 92%; overflow-y: auto; background: var(--surface); border-radius: 16px 16px 0 0; padding: 16px max(16px, env(safe-area-inset-left, 0px)) calc(20px + env(safe-area-inset-bottom, 0px)); }
+.sheet h2 { margin: 0 0 12px; font-size: 18px; }
+.grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.field { display: flex; flex-direction: column; gap: 4px; margin-bottom: 10px; min-width: 0; }
+.field label { font-size: 12px; color: var(--muted); font-weight: 500; }
+.field input[type=text], .field input[type=date], .field input[type=time], .field textarea { width: 100%; min-width: 0; padding: 9px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); }
+.field textarea { min-height: 72px; resize: vertical; }
+.err { color: var(--danger); font-size: 13px; min-height: 18px; margin: 0 0 6px; }
+.actions { display: flex; gap: 8px; margin-top: 6px; }
+.actions button { height: 44px; border-radius: 8px; border: 1px solid var(--line); background: var(--surface); padding: 0 16px; font-weight: 500; }
+.actions .primary { flex: 1; background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 700; }
+.actions .danger { color: var(--danger); border-color: var(--danger); }
+.actions .danger.armed { background: var(--danger); color: #fff; }
+
+.toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(80px + env(safe-area-inset-bottom, 0px)); background: var(--ink); color: var(--bg); padding: 10px 16px; border-radius: 8px; font-size: 14px; z-index: 30; max-width: calc(100% - 32px); }
+@media (prefers-reduced-motion: no-preference) { .sheet { animation: up .18s ease-out; } @keyframes up { from { transform: translateY(24px); opacity: .6; } } }
+</style>
+
+<div class="wrap">
+  <header class="bar">
+    <div class="bar-row">
+      <button class="nav-btn" id="prev" aria-label="이전">‹</button>
+      <div class="title"><b id="t-main"></b><span id="t-sub"></span></div>
+      <button class="nav-btn" id="next" aria-label="다음">›</button>
+      <button class="today-btn" id="today">오늘</button>
+    </div>
+    <div class="tools">
+      <div class="seg" role="group" aria-label="보기">
+        <button id="v-day" aria-pressed="true">일</button>
+        <button id="v-week" aria-pressed="false">주</button>
+      </div>
+      <label class="chk" id="chk-wrap"><input type="checkbox" id="only"> 일정 있는 시간만</label>
+      <div class="search">
+        <input type="text" id="q" placeholder="거래처, 증상, 부자재로 검색" autocomplete="off" enterkeyhint="search">
+        <button id="q-clear" aria-label="검색어 지우기" hidden>✕</button>
+      </div>
+    </div>
+  </header>
+
+  <div class="summary" id="summary"></div>
+  <main id="main"></main>
+
+  <footer class="foot">
+    <button id="export">엑셀(CSV)로 내보내기</button>
+    <button id="import">CSV 불러오기</button>
+    <input type="file" id="file" accept=".csv,text/csv" hidden>
+    <div class="note" id="store-note"></div>
+  </footer>
+</div>
+
+<button class="fab" id="fab">+ 새 일정</button>
+
+<div class="overlay" id="overlay" hidden>
+  <form class="sheet" id="form" novalidate>
+    <h2 id="sheet-title">새 일정</h2>
+    <div class="field"><label for="f-date">날짜</label><input type="date" id="f-date" required></div>
+    <div class="grid2">
+      <div class="field"><label for="f-start">시작</label><input type="time" id="f-start" step="600" required></div>
+      <div class="field"><label for="f-end">종료 (선택)</label><input type="time" id="f-end" step="600"></div>
+    </div>
+    <div class="field"><label for="f-client">거래처</label><input type="text" id="f-client" list="dl-client" autocomplete="off"></div>
+    <div class="field"><label for="f-symptom">증상</label><input type="text" id="f-symptom" list="dl-symptom" autocomplete="off"></div>
+    <div class="field"><label for="f-content">내용</label><textarea id="f-content"></textarea></div>
+    <div class="field"><label for="f-material">부자재</label><input type="text" id="f-material" list="dl-material" autocomplete="off"></div>
+    <div class="field"><label for="f-memo">조치/메모</label><textarea id="f-memo"></textarea></div>
+    <label class="chk" style="margin-bottom:8px"><input type="checkbox" id="f-done"> 처리 완료</label>
+    <p class="err" id="err" role="alert"></p>
+    <div class="actions">
+      <button type="submit" class="primary" id="save">저장</button>
+      <button type="button" id="cancel">닫기</button>
+      <button type="button" class="danger" id="del" hidden>삭제</button>
+    </div>
+    <datalist id="dl-client"></datalist><datalist id="dl-symptom"></datalist><datalist id="dl-material"></datalist>
+  </form>
+</div>
+<div class="toast" id="toast" hidden></div>
+
+<script>
+(function () {
+  var H_START = 8, H_END = 20;
+  var DOW = ['일', '월', '화', '수', '목', '금', '토'];
+  var LS_KEY = 'gyeoraecheo-schedule-v1';
+  var COLS = [['date', '날짜'], ['start', '시작'], ['end', '종료'], ['client', '거래처'], ['symptom', '증상'], ['content', '내용'], ['material', '부자재'], ['memo', '조치/메모'], ['done', '상태'], ['id', 'id']];
+
+  var entries = [];
+  var view = 'day', cur = todayStr(), onlyBooked = false, query = '';
+  var editingId = null, dbc = null, downloads = null, storeMode = 'local', delArmed = false;
+
+  var $ = function (s) { return document.querySelector(s); };
+  function pad(n) { return (n < 10 ? '0' : '') + n; }
+  function fmt(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
+  function parse(s) { var p = s.split('-'); return new Date(+p[0], +p[1] - 1, +p[2]); }
+  function todayStr() { return fmt(new Date()); }
+  function addDays(s, n) { var d = parse(s); d.setDate(d.getDate() + n); return fmt(d); }
+  function monday(s) { var d = parse(s); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return fmt(d); }
+  function newId() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
+  function h(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+  function hourOf(e) { return parseInt((e.start || '0:0').split(':')[0], 10) || 0; }
+  function bySort(a, b) { return (a.date + (a.start || '')).localeCompare(b.date + (b.start || '')); }
+  function dayEntries(date) { return entries.filter(function (e) { return e.date === date; }).sort(bySort); }
+  function dateLabel(s) { var d = parse(s); return (d.getMonth() + 1) + '/' + d.getDate() + ' (' + DOW[d.getDay()] + ')'; }
+
+  /* ---------- 저장소 ---------- */
+  function lsLoad() { try { return JSON.parse(localStorage.getItem(LS_KEY) || '[]'); } catch (e) { return []; } }
+  function lsSave() { try { localStorage.setItem(LS_KEY, JSON.stringify(entries)); } catch (e) {} }
+
+  function clean(e) {
+    return { id: e.id, date: e.date, start: e.start || '', end: e.end || '', client: e.client || '', symptom: e.symptom || '', content: e.content || '', material: e.material || '', memo: e.memo || '', done: !!e.done };
+  }
+  async function saveEntry(e) {
+    e = clean(e);
+    var i = entries.findIndex(function (x) { return x.id === e.id; });
+    if (i >= 0) entries[i] = e; else entries.push(e);
+    if (dbc) await dbc.doc('entries/' + e.id).set(e); else lsSave();
+    render();
+  }
+  async function removeEntry(id) {
+    entries = entries.filter(function (x) { return x.id !== id; });
+    if (dbc) await dbc.doc('entries/' + id).delete(); else lsSave();
+    render();
+  }
+
+  /* ---------- 화면 ---------- */
+  function card(e, showDate) {
+    var b = h('button', 'card' + (e.done ? ' is-done' : ''));
+    b.type = 'button';
+    var top = h('div', 'c-top');
+    var t = (showDate ? dateLabel(e.date) + '  ' : '') + (e.start || '') + (e.end ? ' – ' + e.end : '');
+    top.appendChild(h('span', '', t));
+    top.appendChild(h('span', 'badge' + (e.done ? ' done' : ''), e.done ? '완료' : '진행'));
+    b.appendChild(top);
+    var main = h('div', 'c-main');
+    main.appendChild(h('strong', '', e.client || '(거래처 없음)'));
+    if (e.symptom) main.appendChild(h('span', 'sym', e.symptom));
+    b.appendChild(main);
+    var sub = [e.material, e.content].filter(Boolean).join(' · ');
+    if (sub) b.appendChild(h('div', 'c-sub', sub));
+    b.addEventListener('click', function () { openSheet(e); });
+    return b;
+  }
+
+  function hourRow(label, list, hh, out) {
+    var isNow = !out && cur === todayStr() && hh === new Date().getHours();
+    var row = h('div', 'hour' + (out ? ' out' : '') + (isNow ? ' now' : ''));
+    row.appendChild(h('div', 'hour-label', label));
+    var body = h('div', 'hour-body');
+    list.forEach(function (e) { body.appendChild(card(e)); });
+    if (!list.length) {
+      var s = h('button', 'slot', '+ ' + label + ' 일정 추가');
+      s.type = 'button';
+      s.addEventListener('click', function () { openSheet(null, { date: cur, start: pad(hh) + ':00' }); });
+      body.appendChild(s);
+    }
+    row.appendChild(body);
+    return row;
+  }
+
+  function renderDay(main) {
+    var list = dayEntries(cur);
+    var before = list.filter(function (e) { return hourOf(e) < H_START; });
+    var after = list.filter(function (e) { return hourOf(e) > H_END; });
+    if (before.length) main.appendChild(hourRow(pad(H_START) + ':00 이전', before, H_START, true));
+    for (var hh = H_START; hh <= H_END; hh++) {
+      var inH = list.filter(function (e) { return hourOf(e) === hh; });
+      if (onlyBooked && !inH.length) continue;
+      main.appendChild(hourRow(pad(hh) + ':00', inH, hh, false));
+    }
+    if (after.length) main.appendChild(hourRow(pad(H_END) + ':00 이후', after, H_END, true));
+    if (!list.length) {
+      var em = h('div', 'empty');
+      em.appendChild(h('b', '', '이 날은 등록된 일정이 없어요'));
+      em.appendChild(document.createTextNode('시간 줄을 누르면 그 시간으로 입력창이 열려요. 아래 “새 일정” 버튼도 쓸 수 있어요.'));
+      main.appendChild(em);
+    }
+  }
+
+  function renderWeek(main) {
+    var start = monday(cur), today = todayStr();
+    for (var i = 0; i < 7; i++) {
+      var ds = addDays(start, i), list = dayEntries(ds);
+      var head = h('div', 'day-head');
+      var b = h('b', ds === today ? 'is-today' : '', dateLabel(ds));
+      b.appendChild(h('span', '', list.length ? list.length + '건' : ''));
+      head.appendChild(b);
+      var add = h('button', 'add-mini', '+ 추가'); add.type = 'button';
+      (function (d) { add.addEventListener('click', function () { openSheet(null, { date: d, start: '09:00' }); }); })(ds);
+      head.appendChild(add);
+      main.appendChild(head);
+      var box = h('div', 'day-list');
+      if (!list.length) box.appendChild(h('div', 'none', '일정 없음'));
+      list.forEach(function (e) { box.appendChild(card(e)); });
+      main.appendChild(box);
+    }
+  }
+
+  function matches(e, q) {
+    var hay = [e.client, e.symptom, e.content, e.material, e.memo].join(' ').toLowerCase();
+    return q.toLowerCase().split(/\s+/).filter(Boolean).every(function (w) { return hay.indexOf(w) >= 0; });
+  }
+
+  function renderSearch(main) {
+    var res = entries.filter(function (e) { return matches(e, query); }).sort(function (a, b) { return -bySort(a, b); });
+    if (!res.length) { var em = h('div', 'empty'); em.appendChild(h('b', '', '검색 결과가 없어요')); em.appendChild(document.createTextNode('거래처명, 증상, 부자재명 일부만 입력해도 찾아요.')); main.appendChild(em); return; }
+    var box = h('div', 'day-list');
+    res.forEach(function (e) { box.appendChild(card(e, true)); });
+    main.appendChild(box);
+  }
+
+  function render() {
+    var main = $('#main'); main.textContent = '';
+    var d = parse(cur);
+    if (view === 'day') {
+      $('#t-main').textContent = (d.getMonth() + 1) + '월 ' + d.getDate() + '일 (' + DOW[d.getDay()] + ')';
+      $('#t-sub').textContent = d.getFullYear() + '년' + (cur === todayStr() ? ' · 오늘' : '');
+    } else {
+      var a = monday(cur), z = addDays(a, 6);
+      $('#t-main').textContent = dateLabel(a).split(' ')[0] + ' – ' + dateLabel(z).split(' ')[0];
+      $('#t-sub').textContent = parse(a).getFullYear() + '년 · 한 주';
+    }
+    $('#v-day').setAttribute('aria-pressed', view === 'day');
+    $('#v-week').setAttribute('aria-pressed', view === 'week');
+    $('#chk-wrap').hidden = view !== 'day' || !!query;
+    $('#q-clear').hidden = !query;
+
+    var sm = $('#summary'); sm.textContent = '';
+    if (query) {
+      main.dataset.mode = 'search';
+      var n = entries.filter(function (e) { return matches(e, query); }).length;
+      sm.appendChild(h('span', '', '검색 결과 ')); sm.appendChild(h('b', '', n + '건'));
+      renderSearch(main);
+    } else {
+      var pool = view === 'day' ? dayEntries(cur) : (function () { var a = monday(cur), z = addDays(a, 6); return entries.filter(function (e) { return e.date >= a && e.date <= z; }); })();
+      var open = pool.filter(function (e) { return !e.done; }).length;
+      sm.appendChild(h('span', '', '일정 ')); sm.appendChild(h('b', '', pool.length + '건'));
+      sm.appendChild(h('span', '', '진행 중 ')); sm.appendChild(h('b', '', open + '건'));
+      if (view === 'day') renderDay(main); else renderWeek(main);
+    }
+    fillLists();
+    $('#store-note').textContent = '일정은 이 휴대폰의 이 앱에만 저장되고, 인터넷 없이도 쓸 수 있어요. 앱을 지우거나 브라우저 데이터를 지우면 사라지니 가끔 “내보내기”로 백업하세요.';
+  }
+
+  function fillLists() {
+    [['client', 'dl-client'], ['symptom', 'dl-symptom'], ['material', 'dl-material']].forEach(function (p) {
+      var seen = {}, dl = document.getElementById(p[1]); dl.textContent = '';
+      entries.forEach(function (e) { var v = (e[p[0]] || '').trim(); if (v && !seen[v]) { seen[v] = 1; var o = document.createElement('option'); o.value = v; dl.appendChild(o); } });
+    });
+  }
+
+  /* ---------- 입력창 ---------- */
+  function openSheet(e, defaults) {
+    editingId = e ? e.id : null; delArmed = false;
+    var v = e || Object.assign({ date: cur, start: '09:00', end: '', client: '', symptom: '', content: '', material: '', memo: '', done: false }, defaults || {});
+    $('#sheet-title').textContent = e ? '일정 수정' : '새 일정';
+    $('#f-date').value = v.date; $('#f-start').value = v.start || ''; $('#f-end').value = v.end || '';
+    $('#f-client').value = v.client || ''; $('#f-symptom').value = v.symptom || '';
+    $('#f-content').value = v.content || ''; $('#f-material').value = v.material || '';
+    $('#f-memo').value = v.memo || ''; $('#f-done').checked = !!v.done;
+    $('#err').textContent = '';
+    var del = $('#del'); del.hidden = !e; del.textContent = '삭제'; del.classList.remove('armed');
+    $('#overlay').hidden = false;
+  }
+  function closeSheet() { $('#overlay').hidden = true; editingId = null; }
+
+  $('#form').addEventListener('submit', async function (ev) {
+    ev.preventDefault();
+    var e = {
+      id: editingId || newId(), date: $('#f-date').value, start: $('#f-start').value, end: $('#f-end').value,
+      client: $('#f-client').value.trim(), symptom: $('#f-symptom').value.trim(), content: $('#f-content').value.trim(),
+      material: $('#f-material').value.trim(), memo: $('#f-memo').value.trim(), done: $('#f-done').checked
+    };
+    if (!e.date) { $('#err').textContent = '날짜를 입력하세요.'; return; }
+    if (!e.start) { $('#err').textContent = '시작 시간을 입력하세요.'; return; }
+    if (!e.client && !e.symptom) { $('#err').textContent = '거래처나 증상 중 하나는 적어주세요.'; return; }
+    if (e.end && e.end < e.start) { $('#err').textContent = '종료 시간이 시작보다 빨라요.'; return; }
+    try { await saveEntry(e); cur = e.date; closeSheet(); render(); toast('저장했어요'); }
+    catch (x) { $('#err').textContent = '저장하지 못했어요. 잠시 후 다시 시도하세요.'; }
+  });
+  $('#cancel').addEventListener('click', closeSheet);
+  $('#overlay').addEventListener('click', function (ev) { if (ev.target === $('#overlay')) closeSheet(); });
+  document.addEventListener('keydown', function (ev) { if (ev.key === 'Escape' && !$('#overlay').hidden) closeSheet(); });
+  $('#del').addEventListener('click', async function () {
+    var b = $('#del');
+    if (!delArmed) { delArmed = true; b.textContent = '한 번 더 누르면 삭제'; b.classList.add('armed'); return; }
+    try { await removeEntry(editingId); closeSheet(); toast('삭제했어요'); } catch (x) { $('#err').textContent = '삭제하지 못했어요.'; }
+  });
+
+  /* ---------- 이동 ---------- */
+  $('#prev').addEventListener('click', function () { cur = addDays(cur, view === 'day' ? -1 : -7); render(); });
+  $('#next').addEventListener('click', function () { cur = addDays(cur, view === 'day' ? 1 : 7); render(); });
+  $('#today').addEventListener('click', function () { cur = todayStr(); render(); });
+  $('#v-day').addEventListener('click', function () { view = 'day'; render(); });
+  $('#v-week').addEventListener('click', function () { view = 'week'; render(); });
+  $('#only').addEventListener('change', function (e) { onlyBooked = e.target.checked; render(); });
+  $('#q').addEventListener('input', function (e) { query = e.target.value.trim(); render(); });
+  $('#q-clear').addEventListener('click', function () { $('#q').value = ''; query = ''; render(); });
+  $('#fab').addEventListener('click', function () { openSheet(null, { date: view === 'day' ? cur : todayStr() }); });
+
+  /* ---------- CSV ---------- */
+  function csvCell(v) { v = String(v == null ? '' : v); return /[",\r\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }
+  function toCsv() {
+    var rows = [COLS.map(function (c) { return c[1]; }).join(',')];
+    entries.slice().sort(bySort).forEach(function (e) {
+      rows.push(COLS.map(function (c) { var v = e[c[0]]; if (c[0] === 'done') v = e.done ? '완료' : '진행'; return csvCell(v); }).join(','));
+    });
+    return rows.join('\r\n');
+  }
+  function parseCsv(text) {
+    var rows = [], row = [], f = '', q = false, i = 0;
+    if (text.charCodeAt(0) === 0xFEFF) text = text.slice(1);
+    for (; i < text.length; i++) {
+      var c = text[i];
+      if (q) { if (c === '"') { if (text[i + 1] === '"') { f += '"'; i++; } else q = false; } else f += c; }
+      else if (c === '"') q = true;
+      else if (c === ',') { row.push(f); f = ''; }
+      else if (c === '\n' || c === '\r') { if (c === '\r' && text[i + 1] === '\n') i++; row.push(f); f = ''; rows.push(row); row = []; }
+      else f += c;
+    }
+    if (f !== '' || row.length) { row.push(f); rows.push(row); }
+    return rows.filter(function (r) { return r.some(function (x) { return x.trim() !== ''; }); });
+  }
+  function normDate(s) {
+    s = (s || '').trim().replace(/[./]/g, '-');
+    var m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+    return m ? m[1] + '-' + pad(+m[2]) + '-' + pad(+m[3]) : '';
+  }
+  function normTime(s) { var m = (s || '').trim().match(/^(\d{1,2}):(\d{2})/); return m ? pad(+m[1]) + ':' + m[2] : ''; }
+
+  $('#export').addEventListener('click', async function () {
+    if (!entries.length) { toast('내보낼 일정이 아직 없어요'); return; }
+    var name = 'schedule-' + todayStr() + '.csv';
+    var blob = new Blob(['\uFEFF' + toCsv()], { type: 'text/csv;charset=utf-8' });
+    try {
+      var file = new File([blob], name, { type: 'text/csv' });
+      var mobile = /iPhone|iPad|Android/i.test(navigator.userAgent);
+      if (mobile && navigator.canShare && navigator.canShare({ files: [file] })) {
+        await navigator.share({ files: [file], title: '거래처 일정' });
+        toast('CSV 파일을 내보냈어요');
+        return;
+      }
+    } catch (x) { if (x && x.name === 'AbortError') return; }
+    try {
+      var url = URL.createObjectURL(blob), a = document.createElement('a');
+      a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
+      toast('CSV 파일을 저장했어요');
+    } catch (x) { toast('파일을 저장하지 못했어요'); }
+  });
+  $('#import').addEventListener('click', function () { $('#file').click(); });
+  $('#file').addEventListener('change', async function (ev) {
+    var file = ev.target.files && ev.target.files[0]; ev.target.value = '';
+    if (!file) return;
+    try {
+      var buf = await file.arrayBuffer(), text;
+      try { text = new TextDecoder('utf-8', { fatal: true }).decode(buf); } catch (x) { text = new TextDecoder('euc-kr').decode(buf); }
+      var rows = parseCsv(text);
+      if (rows.length < 2) { toast('불러올 내용이 없어요'); return; }
+      var head = rows[0].map(function (s) { return s.trim(); }), idx = {};
+      COLS.forEach(function (c) { idx[c[0]] = head.indexOf(c[1]); });
+      if (idx.date < 0 || idx.start < 0) { toast('내보내기로 만든 CSV 형식이 아니에요'); return; }
+      var n = 0, skip = 0;
+      for (var r = 1; r < rows.length; r++) {
+        var row = rows[r], g = function (k) { return idx[k] >= 0 ? (row[idx[k]] || '').trim() : ''; };
+        var date = normDate(g('date')), start = normTime(g('start'));
+        if (!date || !start) { skip++; continue; }
+        await saveEntry({ id: g('id') || newId(), date: date, start: start, end: normTime(g('end')), client: g('client'), symptom: g('symptom'), content: g('content'), material: g('material'), memo: g('memo'), done: g('done') === '완료' });
+        n++;
+      }
+      toast(n + '건 불러왔어요' + (skip ? ' (' + skip + '건 건너뜀)' : ''));
+    } catch (x) { toast('파일을 읽지 못했어요'); }
+  });
+
+  var tt;
+  function toast(msg) { var t = $('#toast'); t.textContent = msg; t.hidden = false; clearTimeout(tt); tt = setTimeout(function () { t.hidden = true; }, 2600); }
+
+  /* ---------- 시작 ---------- */
+  var scrolled = false, openedOn = todayStr();
+  function scrollNowOnce() {
+    if (scrolled) return; scrolled = true;
+    var el = document.querySelector('.hour.now');
+    if (!el) return;
+    var bar = document.querySelector('.bar');
+    var y = el.getBoundingClientRect().top + window.scrollY - (bar ? bar.offsetHeight : 0) - 60;
+    window.scrollTo({ top: Math.max(0, y) });
+  }
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState === 'visible' && openedOn !== todayStr()) {
+      openedOn = todayStr(); cur = todayStr(); view = 'day'; query = ''; $('#q').value = '';
+      scrolled = false; render(); scrollNowOnce();
+    }
+  });
+  entries = lsLoad();
+  render();
+  setTimeout(scrollNowOnce, 1500);
+
+  (function init() {
+    try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (x) {}
+    if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+      navigator.serviceWorker.register('sw.js').catch(function () {});
+    }
+  })();
+})();
+</script>
+
+</body></html>
