@@ -157,7 +157,10 @@ button { cursor: pointer; }
   <main id="main"></main>
 
   <footer class="foot">
-    <button id="export">엑셀(CSV)로 내보내기</button>
+    <button id="export">엑셀로 내보내기</button>
+    <button id="folder" hidden>저장 폴더 선택</button>
+    <div class="note" id="folder-note"></div>
+    <button id="export-csv">CSV 백업</button>
     <button id="import">CSV 불러오기</button>
     <input type="file" id="file" accept=".csv,text/csv" hidden>
     <div class="note" id="store-note"></div>
@@ -169,16 +172,15 @@ button { cursor: pointer; }
 <div class="overlay" id="overlay" hidden>
   <form class="sheet" id="form" novalidate>
     <h2 id="sheet-title">새 일정</h2>
-    <div class="field"><label for="f-date">날짜</label><input type="date" id="f-date" required></div>
     <div class="grid2">
-      <div class="field"><label for="f-start">시작</label><input type="time" id="f-start" step="600" required></div>
-      <div class="field"><label for="f-end">종료 (선택)</label><input type="time" id="f-end" step="600"></div>
+      <div class="field"><label for="f-date">날짜</label><input type="date" id="f-date" required></div>
+      <div class="field"><label for="f-start">시간</label><input type="time" id="f-start" step="600" required></div>
     </div>
     <div class="field"><label for="f-client">거래처</label><input type="text" id="f-client" list="dl-client" autocomplete="off"></div>
     <div class="field"><label for="f-symptom">증상</label><input type="text" id="f-symptom" list="dl-symptom" autocomplete="off"></div>
     <div class="field"><label for="f-content">내용</label><textarea id="f-content"></textarea></div>
     <div class="field"><label for="f-material">부자재</label><input type="text" id="f-material" list="dl-material" autocomplete="off"></div>
-    <div class="field"><label for="f-memo">조치/메모</label><textarea id="f-memo"></textarea></div>
+    <div class="field"><label for="f-memo">메모</label><textarea id="f-memo"></textarea></div>
     <label class="chk" style="margin-bottom:8px"><input type="checkbox" id="f-done"> 처리 완료</label>
     <p class="err" id="err" role="alert"></p>
     <div class="actions">
@@ -196,7 +198,7 @@ button { cursor: pointer; }
   var H_START = 8, H_END = 20;
   var DOW = ['일', '월', '화', '수', '목', '금', '토'];
   var LS_KEY = 'gyeoraecheo-schedule-v1';
-  var COLS = [['date', '날짜'], ['start', '시작'], ['end', '종료'], ['client', '거래처'], ['symptom', '증상'], ['content', '내용'], ['material', '부자재'], ['memo', '조치/메모'], ['done', '상태'], ['id', 'id']];
+  var COLS = [['date', '날짜'], ['start', '시작'], ['client', '거래처'], ['symptom', '증상'], ['content', '내용'], ['material', '부자재'], ['memo', '메모'], ['done', '상태'], ['id', 'id']];
 
   var entries = [];
   var view = 'day', cur = todayStr(), onlyBooked = false, query = '';
@@ -221,7 +223,7 @@ button { cursor: pointer; }
   function lsSave() { try { localStorage.setItem(LS_KEY, JSON.stringify(entries)); } catch (e) {} }
 
   function clean(e) {
-    return { id: e.id, date: e.date, start: e.start || '', end: e.end || '', client: e.client || '', symptom: e.symptom || '', content: e.content || '', material: e.material || '', memo: e.memo || '', done: !!e.done };
+    return { id: e.id, date: e.date, start: e.start || '', client: e.client || '', symptom: e.symptom || '', content: e.content || '', material: e.material || '', memo: e.memo || '', done: !!e.done };
   }
   async function saveEntry(e) {
     e = clean(e);
@@ -241,7 +243,7 @@ button { cursor: pointer; }
     var b = h('button', 'card' + (e.done ? ' is-done' : ''));
     b.type = 'button';
     var top = h('div', 'c-top');
-    var t = (showDate ? dateLabel(e.date) + '  ' : '') + (e.start || '') + (e.end ? ' – ' + e.end : '');
+    var t = (showDate ? dateLabel(e.date) + '  ' : '') + (e.start || '');
     top.appendChild(h('span', '', t));
     top.appendChild(h('span', 'badge' + (e.done ? ' done' : ''), e.done ? '완료' : '진행'));
     b.appendChild(top);
@@ -352,7 +354,7 @@ button { cursor: pointer; }
       if (view === 'day') renderDay(main); else renderWeek(main);
     }
     fillLists();
-    $('#store-note').textContent = '일정은 이 휴대폰의 이 앱에만 저장되고, 인터넷 없이도 쓸 수 있어요. 앱을 지우거나 브라우저 데이터를 지우면 사라지니 가끔 “내보내기”로 백업하세요.';
+    $('#store-note').textContent = '일정은 이 휴대폰의 이 앱에만 저장되고, 인터넷 없이도 쓸 수 있어요. 앱을 지우거나 브라우저 데이터를 지우면 사라지니 가끔 “엑셀로 내보내기”나 “CSV 백업”으로 저장해 두세요.';
   }
 
   function fillLists() {
@@ -367,7 +369,7 @@ button { cursor: pointer; }
     editingId = e ? e.id : null; delArmed = false;
     var v = e || Object.assign({ date: cur, start: '09:00', end: '', client: '', symptom: '', content: '', material: '', memo: '', done: false }, defaults || {});
     $('#sheet-title').textContent = e ? '일정 수정' : '새 일정';
-    $('#f-date').value = v.date; $('#f-start').value = v.start || ''; $('#f-end').value = v.end || '';
+    $('#f-date').value = v.date; $('#f-start').value = v.start || '';
     $('#f-client').value = v.client || ''; $('#f-symptom').value = v.symptom || '';
     $('#f-content').value = v.content || ''; $('#f-material').value = v.material || '';
     $('#f-memo').value = v.memo || ''; $('#f-done').checked = !!v.done;
@@ -380,14 +382,13 @@ button { cursor: pointer; }
   $('#form').addEventListener('submit', async function (ev) {
     ev.preventDefault();
     var e = {
-      id: editingId || newId(), date: $('#f-date').value, start: $('#f-start').value, end: $('#f-end').value,
+      id: editingId || newId(), date: $('#f-date').value, start: $('#f-start').value,
       client: $('#f-client').value.trim(), symptom: $('#f-symptom').value.trim(), content: $('#f-content').value.trim(),
       material: $('#f-material').value.trim(), memo: $('#f-memo').value.trim(), done: $('#f-done').checked
     };
     if (!e.date) { $('#err').textContent = '날짜를 입력하세요.'; return; }
     if (!e.start) { $('#err').textContent = '시작 시간을 입력하세요.'; return; }
     if (!e.client && !e.symptom) { $('#err').textContent = '거래처나 증상 중 하나는 적어주세요.'; return; }
-    if (e.end && e.end < e.start) { $('#err').textContent = '종료 시간이 시작보다 빨라요.'; return; }
     try { await saveEntry(e); cur = e.date; closeSheet(); render(); toast('저장했어요'); }
     catch (x) { $('#err').textContent = '저장하지 못했어요. 잠시 후 다시 시도하세요.'; }
   });
@@ -441,25 +442,157 @@ button { cursor: pointer; }
   }
   function normTime(s) { var m = (s || '').trim().match(/^(\d{1,2}):(\d{2})/); return m ? pad(+m[1]) + ':' + m[2] : ''; }
 
-  $('#export').addEventListener('click', async function () {
-    if (!entries.length) { toast('내보낼 일정이 아직 없어요'); return; }
-    var name = 'schedule-' + todayStr() + '.csv';
-    var blob = new Blob(['\uFEFF' + toCsv()], { type: 'text/csv;charset=utf-8' });
-    try {
-      var file = new File([blob], name, { type: 'text/csv' });
-      var mobile = /iPhone|iPad|Android/i.test(navigator.userAgent);
-      if (mobile && navigator.canShare && navigator.canShare({ files: [file] })) {
-        await navigator.share({ files: [file], title: '거래처 일정' });
-        toast('CSV 파일을 내보냈어요');
-        return;
+  /* ---------- 엑셀(.xlsx) 만들기: 라이브러리 없이 직접 생성 ---------- */
+  var CRC = (function () { var t = [], n, c, k; for (n = 0; n < 256; n++) { c = n; for (k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+  function crc32(b) { var c = 0xFFFFFFFF; for (var i = 0; i < b.length; i++) c = CRC[(c ^ b[i]) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; }
+  function zipStore(files, mime) {
+    var enc = new TextEncoder(), parts = [], central = [], offset = 0, now = new Date();
+    var dt = ((now.getFullYear() - 1980) << 9) | ((now.getMonth() + 1) << 5) | now.getDate();
+    var tm = (now.getHours() << 11) | (now.getMinutes() << 5) | (now.getSeconds() >> 1);
+    files.forEach(function (f) {
+      var nm = enc.encode(f.name), data = enc.encode(f.text), crc = crc32(data), sz = data.length;
+      var lh = new DataView(new ArrayBuffer(30));
+      lh.setUint32(0, 0x04034b50, true); lh.setUint16(4, 20, true); lh.setUint16(6, 0x0800, true); lh.setUint16(8, 0, true);
+      lh.setUint16(10, tm, true); lh.setUint16(12, dt, true); lh.setUint32(14, crc, true); lh.setUint32(18, sz, true); lh.setUint32(22, sz, true);
+      lh.setUint16(26, nm.length, true); lh.setUint16(28, 0, true);
+      parts.push(new Uint8Array(lh.buffer), nm, data);
+      var ch = new DataView(new ArrayBuffer(46));
+      ch.setUint32(0, 0x02014b50, true); ch.setUint16(4, 20, true); ch.setUint16(6, 20, true); ch.setUint16(8, 0x0800, true); ch.setUint16(10, 0, true);
+      ch.setUint16(12, tm, true); ch.setUint16(14, dt, true); ch.setUint32(16, crc, true); ch.setUint32(20, sz, true); ch.setUint32(24, sz, true);
+      ch.setUint16(28, nm.length, true); ch.setUint32(42, offset, true);
+      central.push(new Uint8Array(ch.buffer), nm);
+      offset += 30 + nm.length + sz;
+    });
+    var csize = 0; central.forEach(function (p) { csize += p.length; });
+    var ed = new DataView(new ArrayBuffer(22));
+    ed.setUint32(0, 0x06054b50, true); ed.setUint16(8, files.length, true); ed.setUint16(10, files.length, true);
+    ed.setUint32(12, csize, true); ed.setUint32(16, offset, true);
+    return new Blob(parts.concat(central, [new Uint8Array(ed.buffer)]), { type: mime });
+  }
+  function xe(v) { return String(v == null ? '' : v).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+  function toXlsx() {
+    var NS = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main', RNS = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+    var XML = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n';
+    var keys = ['date', 'start', 'client', 'symptom', 'content', 'material', 'memo', 'done'];
+    var head = ['날짜', '시간', '거래처', '증상', '내용', '부자재', '메모', '상태'];
+    var widths = [12, 8, 18, 18, 36, 18, 36, 8];
+    var rows = [head].concat(entries.slice().sort(bySort).map(function (e) {
+      return keys.map(function (k) { return k === 'done' ? (e.done ? '완료' : '진행') : (e[k] || ''); });
+    }));
+    var data = rows.map(function (r, ri) {
+      return '<row r="' + (ri + 1) + '">' + r.map(function (v, ci) {
+        var st = ri === 0 ? ' s="1"' : (ci === 4 || ci === 6 ? ' s="2"' : '');
+        return '<c r="' + String.fromCharCode(65 + ci) + (ri + 1) + '" t="inlineStr"' + st + '><is><t xml:space="preserve">' + xe(v) + '</t></is></c>';
+      }).join('') + '</row>';
+    }).join('');
+    var sheet = XML + '<worksheet xmlns="' + NS + '"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>' +
+      '<cols>' + widths.map(function (w, i) { return '<col min="' + (i + 1) + '" max="' + (i + 1) + '" width="' + w + '" customWidth="1"/>'; }).join('') + '</cols>' +
+      '<sheetData>' + data + '</sheetData><autoFilter ref="A1:H' + rows.length + '"/></worksheet>';
+    var styles = XML + '<styleSheet xmlns="' + NS + '"><fonts count="2"><font><sz val="11"/><name val="Malgun Gothic"/></font><font><b/><sz val="11"/><name val="Malgun Gothic"/></font></fonts>' +
+      '<fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFCFE9E7"/><bgColor indexed="64"/></patternFill></fill></fills>' +
+      '<borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>' +
+      '<cellXfs count="3"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1"/>' +
+      '<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0" applyAlignment="1"><alignment vertical="top" wrapText="1"/></xf></cellXfs>' +
+      '<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>';
+    var REL = 'http://schemas.openxmlformats.org/package/2006/relationships';
+    return zipStore([
+      { name: '[Content_Types].xml', text: XML + '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>' },
+      { name: '_rels/.rels', text: XML + '<Relationships xmlns="' + REL + '"><Relationship Id="rId1" Type="' + RNS + '/officeDocument" Target="xl/workbook.xml"/></Relationships>' },
+      { name: 'xl/workbook.xml', text: XML + '<workbook xmlns="' + NS + '" xmlns:r="' + RNS + '"><sheets><sheet name="일정" sheetId="1" r:id="rId1"/></sheets></workbook>' },
+      { name: 'xl/_rels/workbook.xml.rels', text: XML + '<Relationships xmlns="' + REL + '"><Relationship Id="rId1" Type="' + RNS + '/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="' + RNS + '/styles" Target="styles.xml"/></Relationships>' },
+      { name: 'xl/styles.xml', text: styles },
+      { name: 'xl/worksheets/sheet1.xml', text: sheet }
+    ], 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+  }
+
+  /* ---------- 저장 폴더 (휴대폰 폴더/SD카드를 한 번 골라 두면 계속 그 폴더에 저장) ---------- */
+  var folderHandle = null;
+  var canPick = typeof window.showDirectoryPicker === 'function';
+  function idb(mode, fn) {
+    return new Promise(function (res, rej) {
+      var r = indexedDB.open('gyeoraecheo-settings', 1);
+      r.onupgradeneeded = function () { r.result.createObjectStore('kv'); };
+      r.onerror = function () { rej(r.error); };
+      r.onsuccess = function () {
+        var db = r.result, tx, q;
+        try { tx = db.transaction('kv', mode); q = fn(tx.objectStore('kv')); }
+        catch (x) { db.close(); rej(x); return; }
+        tx.oncomplete = function () { res(q && q.result); db.close(); };
+        tx.onerror = function () { rej(tx.error); db.close(); };
+        tx.onabort = function () { rej(tx.error || new Error('abort')); db.close(); };
+      };
+    });
+  }
+  function folderNote() {
+    $('#folder').hidden = !canPick;
+    $('#folder-note').textContent = !canPick
+      ? '이 브라우저는 폴더 지정을 지원하지 않아요. 내보낸 파일은 “다운로드” 폴더에 저장돼요.'
+      : (folderHandle ? '저장 폴더: ' + folderHandle.name : '저장 폴더를 아직 고르지 않았어요. 내보내기를 누르면 폴더를 고를 수 있어요.');
+  }
+  async function pickFolder() {
+    var h = await window.showDirectoryPicker({ id: 'gyeoraecheo-export', mode: 'readwrite' });
+    folderHandle = h;
+    try { await idb('readwrite', function (st) { return st.put(h, 'folder'); }); } catch (x) {}
+    folderNote();
+    return h;
+  }
+  async function forgetFolder() {
+    folderHandle = null;
+    try { await idb('readwrite', function (st) { return st.delete('folder'); }); } catch (x) {}
+    folderNote();
+  }
+  async function canWrite(h) {
+    var o = { mode: 'readwrite' };
+    if ((await h.queryPermission(o)) === 'granted') return true;
+    return (await h.requestPermission(o)) === 'granted';
+  }
+
+  /* 파일 저장: 고른 폴더 -> (안 되면) 공유/다운로드. 결과 안내 문구를 돌려준다. null이면 취소. */
+  async function saveOut(name, blob) {
+    var note = '';
+    if (canPick) {
+      try {
+        if (!folderHandle) await pickFolder();
+        if (await canWrite(folderHandle)) {
+          var fh = await folderHandle.getFileHandle(name, { create: true });
+          var w = await fh.createWritable();
+          await w.write(blob); await w.close();
+          return '“' + folderHandle.name + '” 폴더에 ' + name + ' 저장했어요';
+        }
+        note = '폴더 쓰기를 허용하지 않아 다운로드로 저장했어요. ';
+      } catch (x) {
+        if (x && x.name === 'AbortError') return null;
+        await forgetFolder();
+        note = '저장 폴더를 쓸 수 없어 다운로드로 저장했어요. 폴더를 다시 골라 주세요. ';
       }
-    } catch (x) { if (x && x.name === 'AbortError') return; }
+    }
     try {
-      var url = URL.createObjectURL(blob), a = document.createElement('a');
-      a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
-      setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
-      toast('CSV 파일을 저장했어요');
+      var file = new File([blob], name, { type: blob.type });
+      if (/iPhone|iPad/i.test(navigator.userAgent) && navigator.canShare && navigator.canShare({ files: [file] })) {
+        await navigator.share({ files: [file], title: '거래처 일정' });
+        return note + name + ' 내보냈어요';
+      }
+    } catch (x) { if (x && x.name === 'AbortError') return null; }
+    var url = URL.createObjectURL(blob), a = document.createElement('a');
+    a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
+    return note + '다운로드 폴더에 ' + name + ' 저장했어요';
+  }
+
+  async function runExport(ext) {
+    if (!entries.length) { toast('내보낼 일정이 아직 없어요'); return; }
+    var blob = ext === 'xlsx' ? toXlsx() : new Blob(['\uFEFF' + toCsv()], { type: 'text/csv;charset=utf-8' });
+    var name = (ext === 'xlsx' ? '거래처일정_' : '거래처일정백업_') + todayStr() + '.' + ext;
+    try {
+      var msg = await saveOut(name, blob);
+      toast(msg == null ? '저장을 취소했어요' : msg);
     } catch (x) { toast('파일을 저장하지 못했어요'); }
+  }
+  $('#export').addEventListener('click', function () { runExport('xlsx'); });
+  $('#export-csv').addEventListener('click', function () { runExport('csv'); });
+  $('#folder').addEventListener('click', async function () {
+    try { await pickFolder(); toast('저장 폴더: ' + folderHandle.name); }
+    catch (x) { if (!(x && x.name === 'AbortError')) toast('폴더를 고르지 못했어요'); }
   });
   $('#import').addEventListener('click', function () { $('#file').click(); });
   $('#file').addEventListener('change', async function (ev) {
@@ -472,13 +605,14 @@ button { cursor: pointer; }
       if (rows.length < 2) { toast('불러올 내용이 없어요'); return; }
       var head = rows[0].map(function (s) { return s.trim(); }), idx = {};
       COLS.forEach(function (c) { idx[c[0]] = head.indexOf(c[1]); });
+      if (idx.memo < 0) idx.memo = head.indexOf('조치/메모');
       if (idx.date < 0 || idx.start < 0) { toast('내보내기로 만든 CSV 형식이 아니에요'); return; }
       var n = 0, skip = 0;
       for (var r = 1; r < rows.length; r++) {
         var row = rows[r], g = function (k) { return idx[k] >= 0 ? (row[idx[k]] || '').trim() : ''; };
         var date = normDate(g('date')), start = normTime(g('start'));
         if (!date || !start) { skip++; continue; }
-        await saveEntry({ id: g('id') || newId(), date: date, start: start, end: normTime(g('end')), client: g('client'), symptom: g('symptom'), content: g('content'), material: g('material'), memo: g('memo'), done: g('done') === '완료' });
+        await saveEntry({ id: g('id') || newId(), date: date, start: start, client: g('client'), symptom: g('symptom'), content: g('content'), material: g('material'), memo: g('memo'), done: g('done') === '완료' });
         n++;
       }
       toast(n + '건 불러왔어요' + (skip ? ' (' + skip + '건 건너뜀)' : ''));
@@ -508,7 +642,9 @@ button { cursor: pointer; }
   render();
   setTimeout(scrollNowOnce, 1500);
 
+  folderNote();
   (function init() {
+    if (canPick) idb('readonly', function (st) { return st.get('folder'); }).then(function (h) { if (h) { folderHandle = h; folderNote(); } }).catch(function () {});
     try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (x) {}
     if ('serviceWorker' in navigator && location.protocol !== 'file:') {
       navigator.serviceWorker.register('sw.js').catch(function () {});
